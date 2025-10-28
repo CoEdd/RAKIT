@@ -205,3 +205,15 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+ai-teach/AUTO_SPEECH_IMPLEMENTATION.md
+.gitignore
+ai-teach/DOUBLE_INIT_FIX.md
+.gitignore
+ai-teach/HANDS_FREE_VOICE_FLOW.md
+ai-teach/INFINITE_LOOP_FIX.md
+.github/copilot-instructions.md
+.gitignore
+ai-teach/TESTING_GUIDE.md
+.gitignore
+ai-teach/SPEECH_TROUBLESHOOTING.md
+ai-teach/VOICE_FIX_SUMMARY.md
