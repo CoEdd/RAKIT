@@ -1,0 +1,87 @@
+-----------------
+Accessibility
+-----------------
+- if want to change the listening treshhold on typingbox.js and usevoiceactor.js
+
+
+-----------------
+TODO 
+-----------------
+
+- display the parameter at the board
+
+- the parameter will be fetch from the db i already ask aidil to put the parameter in the new table 
+with the session as a prmary key and the session he wll take the latest one from the db table sessions
+and then he will put it in table name parameter that has a session id as pk
+
+- after activation screen is done automatically send a prompt to chat gpt 
+that initiate the conversation, i think here need to ask about age, medical history,
+current symtoms and all other context like lifestyle, diet exercise..
+
+- make the avatar aware of the parameter
+
+- End Session
+    Hybrid Approach (Best of Both)
+    Flow:
+    ChatGPT can suggest ending the session when it detects the conversation is complete (e.g., “Would you like to end the session now?”).
+    The user can confirm manually via a button (“Yes, end session”).
+
+    Once confirmed, the QR code appears.
+
+    ✅ Pros:
+
+    Combines AI awareness + user control.
+
+    Reduces errors while keeping experience natural.
+
+    ❌ Cons:
+
+    Slightly more logic in both frontend and ChatGPT prompts.
+
+    💡 Recommended overall:
+    → Use this hybrid model for the best user experience — smooth, natural, and safe.
+
+- dont start another vad record untill the previous one is done speak
+
+- when choose malay the text on the black board selamat datang ke rakit
+
+
+
+
+
+
+experience.js
+
+        <Suspense>
+          <Float speed={0.5} floatIntensity={0.2} rotationIntensity={0.1}>
+            <Html
+              transform
+              {...itemPlacement[classroom].board}
+              distanceFactor={1}
+            >
+              <div className="w-[90vw] max-w-[1288px] md:h-[676px]">
+                <div className="flex flex-col md:flex-row md:items-start md:h-full gap-4 md:gap-6">
+                  <div className="flex-1 md:mr-0">
+                    <MessagesList />
+                  </div>
+                  <ParameterPanel />
+                </div>
+              </div>
+              <BoardSettings />
+            </Html>
+            <Environment preset="sunset" />
+            <ambientLight intensity={0.8} color="pink" />
+
+            <Gltf
+              src={`/models/classroom_${classroom}.glb`}
+              {...itemPlacement[classroom].classroom}
+            />
+            <Teacher
+              teacher={teacher}
+              key={teacher}
+              {...itemPlacement[classroom].teacher}
+              scale={1.5}
+              rotation-y={degToRad(20)}
+            />
+          </Float>
+        </Suspense>

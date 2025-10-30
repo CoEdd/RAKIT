@@ -117,8 +117,11 @@ const CameraManager = () => {
     } else if (currentMessage) {
       controls.current?.setPosition(...CAMERA_POSITIONS.speaking, true);
       controls.current?.zoomTo(CAMERA_ZOOMS.speaking, true);
+    } else {
+      controls.current?.setPosition(...CAMERA_POSITIONS.default, true);
+      controls.current?.zoomTo(CAMERA_ZOOMS.default, true);
     }
-  }, [loading]);
+  }, [loading, currentMessage]);
 
   useControls("Helper", {
     getCameraPosition: button(() => {

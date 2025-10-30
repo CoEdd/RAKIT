@@ -93,15 +93,18 @@ export function Teacher({ teacher, ...props }) {
     }
   });
 
+  const mixerHasStarted = mixer.time > 0;
+
+  // The mixer timeline mutates on every frame; we only need to re-run when the animation clip changes.
   useEffect(() => {
     actions[animation]
       ?.reset()
-      .fadeIn(mixer.time > 0 ? ANIMATION_FADE_TIME : 0)
+      .fadeIn(mixerHasStarted ? ANIMATION_FADE_TIME : 0)
       .play();
     return () => {
       actions[animation]?.fadeOut(ANIMATION_FADE_TIME);
     };
-  }, [animation, actions]);
+  }, [animation, actions, mixerHasStarted]);
 
   const lerpMorphTarget = (target, value, speed = 0.1) => {
     scene.traverse((child) => {

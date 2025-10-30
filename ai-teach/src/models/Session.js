@@ -1,0 +1,41 @@
+import mongoose from 'mongoose';
+
+const MessageSchema = new mongoose.Schema({
+  role: {
+    type: String,
+    enum: ['user', 'assistant', 'system'],
+    required: true
+  },
+  content: {
+    type: String,
+    required: true
+  }
+}, { _id: false, timestamps: true });
+
+const SessionSchema = new mongoose.Schema({
+  sessionId: {
+    type: String,
+    required: true,
+    unique: true,
+    index: true
+  },
+  teacher: {
+    type: String,
+    required: false
+  },
+  messages: [MessageSchema],
+  knowledgeSummary: {
+    type: [String],
+    default: []
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now
+  },
+  updatedAt: {
+    type: Date,
+    default: Date.now
+  }
+});
+
+export default mongoose.models.Session || mongoose.model('Session', SessionSchema);
