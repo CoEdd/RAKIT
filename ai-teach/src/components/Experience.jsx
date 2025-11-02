@@ -15,6 +15,7 @@ import { Suspense, useEffect, useRef } from "react";
 import { degToRad } from "three/src/math/MathUtils";
 import { BoardSettings } from "./BoardSettings";
 import { MessagesList } from "./MessagesList";
+import { ParameterPanel } from "./ParameterPanel";
 import { Teacher } from "./Teacher";
 import { TypingBox } from "./TypingBox";
 
@@ -29,6 +30,11 @@ const itemPlacement = {
     board: {
       position: [0.55, 0.382, -6],
     },
+    parameterPanel: {
+      position: [2.1, 0.29, -4],
+      rotation: [0, degToRad(-10), 0],
+      distanceFactor: 1.5,
+    },
   },
   alternative: {
     classroom: {
@@ -38,12 +44,18 @@ const itemPlacement = {
     },
     teacher: { position: [-1, -1.7, -3] },
     board: { position: [1.4, 0.84, -8] },
+    parameterPanel: {
+      position: [1.8, 1.4, -5.2],
+      rotation: [0, degToRad(-15), 0],
+      distanceFactor: 1.8,
+    },
   },
 };
 
 export const Experience = () => {
   const teacher = useAITeacher((state) => state.teacher);
   const classroom = useAITeacher((state) => state.classroom);
+  const overlayActive = useAITeacher((state) => state.overlayActive);
 
   return (
     <>
@@ -61,6 +73,9 @@ export const Experience = () => {
         <CameraManager />
 
         <Suspense>
+          {!overlayActive && (
+            <WorldParameterPanel classroom={classroom} />
+          )}
           <Float speed={0.5} floatIntensity={0.2} rotationIntensity={0.1}>
             <Html
               transform
@@ -88,6 +103,28 @@ export const Experience = () => {
         </Suspense>
       </Canvas>
     </>
+  );
+};
+
+const WorldParameterPanel = ({ classroom }) => {
+  const placement = itemPlacement[classroom]?.parameterPanel;
+
+  if (!placement) {
+    return null;
+  }
+
+  const { position, rotation, distanceFactor } = placement;
+
+  return (
+    <group position={position} rotation={rotation}>
+      <Html
+        transform
+        occlude
+        distanceFactor={distanceFactor}
+      >
+        <ParameterPanel />
+      </Html>
+    </group>
   );
 };
 

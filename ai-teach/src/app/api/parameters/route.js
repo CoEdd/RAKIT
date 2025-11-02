@@ -1,5 +1,6 @@
 import connectToDatabase from "@/lib/mongodb";
 import Parameter from "@/models/Parameter";
+import { invalidateSessionParameters } from "@/lib/sessionParameters";
 
 const ALLOWED_FIELDS = new Set([
   "bloodPressure",
@@ -73,6 +74,8 @@ export async function PATCH(req) {
       { $set: filteredUpdates },
       { new: true, upsert: true, setDefaultsOnInsert: true }
     );
+
+    invalidateSessionParameters(sessionId);
 
     return Response.json({ parameter: serializeParameter(parameter) });
   } catch (error) {

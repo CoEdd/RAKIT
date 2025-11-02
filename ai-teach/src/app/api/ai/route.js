@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import connectToDatabase from '@/lib/mongodb';
 import Session from '@/models/Session';
+import { getSessionParameters } from '@/lib/sessionParameters';
 
 const openai = new OpenAI({
   apiKey: process.env["OPENAI_API_KEY"],
@@ -29,6 +30,7 @@ export async function GET(req) {
   // Fetch previous conversation history from MongoDB
   let conversationHistory = [];
   let session = null;
+  let sessionParameters = null;
   if (sessionId) {
     try {
       await connectToDatabase();
@@ -41,10 +43,16 @@ export async function GET(req) {
           content: msg.content
         }));
       }
+
+      sessionParameters = await getSessionParameters(sessionId);
     } catch (error) {
       console.error('Error fetching session history:', error);
     }
   }
+
+  const parameterSummary = sessionParameters
+    ? JSON.stringify(sessionParameters, null, 2)
+    : "No session parameters are currently recorded for this session.";
 
   // Build messages array with conversation history
   const messages = [
@@ -55,6 +63,12 @@ You hold a conversational exchange with the patient, explain findings clearly, a
 You must reference any vital signs that are provided: ${JSON.stringify(vitals)}.
 Use a ${speechTone} bedside manner, keep sentences short, and avoid jargon.
 Respond in ${language}.`,
+    },
+    {
+      role: "system",
+      content: `The following session parameters apply and must guide your reasoning when relevant:
+${parameterSummary}
+If a value is null or missing, acknowledge the lack of data rather than assuming.`,
     },
     {
       role: "system",
