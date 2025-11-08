@@ -1,7 +1,10 @@
 import OpenAI from "openai";
+import connectToDatabase from '@/lib/mongodb';
+import Session from '@/models/Session';
+import { getSessionParameters } from '@/lib/sessionParameters';
 
 const openai = new OpenAI({
-  apiKey: process.env["OPENAI_API_KEY"], // This is the default and can be omitted
+  apiKey: process.env["OPENAI_API_KEY"],
 });
 
 export async function GET(req) {
@@ -10,6 +13,9 @@ export async function GET(req) {
     url.searchParams.get("question") ||
     "I feel lightheaded and my blood pressure seems high. What should I do?";
   const speechTone = url.searchParams.get("speech") || "formal";
+  const sessionId = url.searchParams.get("sessionId");
+  // Get language from request parameters instead of detecting it
+  const language = url.searchParams.get("language") || "english"; // Default to English
 
   let vitals = {};
   const metricsParam = url.searchParams.get("metrics");
@@ -21,40 +27,52 @@ export async function GET(req) {
     }
   }
 
-  // First, detect language
-  const languageDetection = await openai.chat.completions.create({
-    model: "gpt-3.5-turbo",
-    messages: [
-      {
-        role: "system",
-        content: "Detect if the text is in Malay or English. Respond only with 'malay' or 'english'.",
-      },
-      {
-        role: "user",
-        content: question,
-      },
-    ],
-  });
+  // Fetch previous conversation history from MongoDB
+  let conversationHistory = [];
+  let session = null;
+  let sessionParameters = null;
+  if (sessionId) {
+    try {
+      await connectToDatabase();
+      session = await Session.findOne({ sessionId });
+      
+      if (session && session.messages) {
+        // Convert stored messages to OpenAI format
+        conversationHistory = session.messages.map(msg => ({
+          role: msg.role,
+          content: msg.content
+        }));
+      }
 
-  const detectedLanguage = languageDetection.choices[0].message.content
-    .toLowerCase()
-    .trim();
+      sessionParameters = await getSessionParameters(sessionId);
+    } catch (error) {
+      console.error('Error fetching session history:', error);
+    }
+  }
 
-  const chatCompletion = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
-    response_format: { type: "json_object" },
-    messages: [
-      {
-        role: "system",
-        content: `You are an empathetic medical doctor inside an interactive health kiosk.
+  const parameterSummary = sessionParameters
+    ? JSON.stringify(sessionParameters, null, 2)
+    : "No session parameters are currently recorded for this session.";
+
+  // Build messages array with conversation history
+  const messages = [
+    {
+      role: "system",
+      content: `You are an empathetic medical doctor inside an interactive health kiosk.
 You hold a conversational exchange with the patient, explain findings clearly, and never provide diagnostic certainty.
 You must reference any vital signs that are provided: ${JSON.stringify(vitals)}.
 Use a ${speechTone} bedside manner, keep sentences short, and avoid jargon.
-Respond in the same language as the user's question.`,
-      },
-      {
-        role: "system",
-        content: `Return a JSON object with this exact structure:
+Respond in ${language}.`,
+    },
+    {
+      role: "system",
+      content: `The following session parameters apply and must guide your reasoning when relevant:
+${parameterSummary}
+If a value is null or missing, acknowledge the lack of data rather than assuming.`,
+    },
+    {
+      role: "system",
+      content: `Return a JSON object with this exact structure:
 {
   "doctorSpeech": "spoken response addressing the patient directly and always ask a follow up question",
   "boardPoints": ["short bullet for the clinic board"],
@@ -64,15 +82,24 @@ Respond in the same language as the user's question.`,
     "weight": "interpretation or 'No data'",
     "temperature": "interpretation or 'No data'"
   },
-  "recommendedActions": ["next actionable step or reassurance"]
+  "recommendedActions": ["next actionable step or reassurance"],
+  "knowledgeSummary": [
+    "Up to three concise imperative or informative bullet points covering the most important takeaways the patient must remember."
+  ]
 }
 Keep every field present even if you must respond with "No data".`,
-      },
-      {
-        role: "user",
-        content: question,
-      },
-    ],
+    },
+    ...conversationHistory,
+    {
+      role: "user",
+      content: question,
+    },
+  ];
+
+  const chatCompletion = await openai.chat.completions.create({
+    model: "gpt-4o-mini",
+    response_format: { type: "json_object" },
+    messages: messages,
   });
 
   const raw = JSON.parse(chatCompletion.choices[0].message.content || "{}");
@@ -88,7 +115,7 @@ Keep every field present even if you must respond with "No data".`,
       temperature: raw?.vitalAssessment?.temperature || "No data",
     },
     recommendedActions: raw.recommendedActions || [],
-    detectedLanguage: detectedLanguage, // Add the language detection result
+    language: language, // Use the provided language instead of detected language
   };
 
   responsePayload.english = responsePayload.doctorSpeech;
@@ -98,6 +125,37 @@ Keep every field present even if you must respond with "No data".`,
       chunks: [],
     })
   );
+
+  const summary = Array.isArray(raw.knowledgeSummary)
+    ? raw.knowledgeSummary
+        .slice(0, 3)
+        .map((point) => (typeof point === "string" ? point.trim() : ""))
+        .filter(Boolean)
+    : [];
+  responsePayload.knowledgeSummary = summary;
+
+  // Save the conversation to session
+  if (sessionId && session) {
+    try {
+      // Add user message
+      session.messages.push({
+        role: 'user',
+        content: question
+      });
+      
+      // Add assistant response
+      session.messages.push({
+        role: 'assistant',
+        content: responsePayload.doctorSpeech
+      });
+      session.knowledgeSummary = summary;
+      
+      session.updatedAt = new Date();
+      await session.save();
+    } catch (error) {
+      console.error('Error saving messages to session:', error);
+    }
+  }
 
   console.log(responsePayload);
   return Response.json(responsePayload);

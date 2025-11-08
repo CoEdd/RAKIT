@@ -7,39 +7,62 @@ export const MessagesList = () => {
   const { currentMessage } = useAITeacher();
   const english = useAITeacher((state) => state.english);
   const malay = useAITeacher((state) => state.malay);
-  const classroom = useAITeacher((state) => state.classroom);
+  const overlayActive = useAITeacher((state) => state.overlayActive);
+  const knowledgeSummary = useAITeacher((state) => state.knowledgeSummary);
 
   const container = useRef();
 
   useEffect(() => {
+    if (!container.current) return;
     container.current.scrollTo({
       top: container.current.scrollHeight,
       behavior: "smooth",
     });
   }, [messages.length]);
 
-  const renderEnglish = (englishText) => (
+  const renderStyledPrimary = (text) => (
+    <p className="text-4xl inline-block px-2 rounded-sm font-bold bg-clip-text text-transparent bg-gradient-to-br from-blue-300/90 to-white/90">
+      {text}
+    </p>
+  );
+
+  const renderEnglish = (englishText, { alwaysShow = false } = {}) => (
     <>
-      {english && (
-        <p className="text-4xl inline-block px-2 rounded-sm font-bold bg-clip-text text-transparent bg-gradient-to-br from-blue-300/90 to-white/90">
-          {englishText}
-        </p>
-      )}
+      {(english || alwaysShow) && englishText && renderStyledPrimary(englishText)}
     </>
   );
 
-  const renderJapanese = (japanese) => {
-    // Add a safety check to handle undefined
-    if (!japanese || !Array.isArray(japanese)) {
-      return (
-        <p className="text-white font-bold text-4xl mt-2">
-          No content available
-        </p>
-      );
+  const renderPrimaryResponse = (message) => {
+    const { answer = {} } = message ?? {};
+    const language = answer.language || "english";
+    const text =
+      language === "malay"
+        ? answer.doctorSpeech
+        : answer.english || answer.doctorSpeech;
+
+    if (!text) {
+      return null;
     }
 
+    const shouldAlwaysShow = language !== "english";
+    return renderEnglish(text, { alwaysShow: shouldAlwaysShow });
+  };
+
+  const renderJapanese = (
+    japanese,
+    {
+      container = "p",
+      className = "text-white font-bold text-4xl mt-2 font-jp flex flex-wrap gap-1",
+    } = {}
+  ) => {
+    if (!Array.isArray(japanese) || japanese.length === 0) {
+      return null;
+    }
+
+    const Container = container;
+
     return (
-      <p className="text-white font-bold text-4xl mt-2 font-jp flex flex-wrap gap-1">
+      <Container className={className}>
         {japanese.map((word, i) => (
           <span key={i} className="flex flex-col justify-end items-center">
             {malay && word.reading && (
@@ -48,20 +71,17 @@ export const MessagesList = () => {
             <span>{word.word}</span>
           </span>
         ))}
-      </p>
+      </Container>
     );
   };
 
   return (
     <div
-      className={`${
-        classroom === "default"
-          ? "w-[1288px] h-[676px]"
-          : "w-[2528px] h-[856px]"
-      } p-8 overflow-y-auto flex flex-col space-y-8 bg-transparent opacity-80`}
+      className={`w-[1288px] h-[676px] p-8 overflow-y-auto flex flex-col space-y-8 bg-transparent opacity-80`}
       ref={container}
     >
-      {messages.length === 0 && (
+      {/* Show only after activation completes */}
+      {!overlayActive && messages.length === 0 && (
         <div className="h-full w-full grid place-content-center text-center">
           <h2 className="text-8xl font-bold text-white/90 italic">
             Welcome to
@@ -74,6 +94,7 @@ export const MessagesList = () => {
           </h2>
         </div>
       )}
+
       {messages.map((message, i) => (
         <div key={i}>
           <div className="flex">
@@ -88,7 +109,7 @@ export const MessagesList = () => {
                 >
                   {message.speech}
                 </span> */}
-                {renderEnglish(message.answer.english)}
+                {renderPrimaryResponse(message)}
               </div>
 
               {renderJapanese(message.answer.japanese || [])}
@@ -145,39 +166,27 @@ export const MessagesList = () => {
               </button>
             )}
           </div>
-          <div className="p-5 mt-5  bg-gradient-to-br from-pink-200/20 to-pink-500/20 rounded-xl">
-            <span className="pr-4 italic bg-clip-text text-transparent bg-gradient-to-b from-white/90 to-white/70 text-3xl font-bold uppercase inline-block">
-              Grammar Breakdown
-            </span>
-            {message.answer.grammarBreakdown.map((grammar, i) => (
-              <div key={i} className="mt-3">
-                {message.answer.grammarBreakdown.length > 1 && (
-                  <>
-                    {renderEnglish(grammar.english)}
-                    {renderJapanese(grammar.japanese)}
-                  </>
-                )}
-
-                <div className="mt-3 flex flex-wrap gap-3 items-end">
-                  {grammar.chunks.map((chunk, i) => (
-                    <div key={i} className="p-2 bg-black/30 rounded-md">
-                      <p className="text-white/90 text-4xl font-jp">
-                        {renderJapanese(chunk.japanese)}
-                      </p>
-                      <p className="text-pink-300/90 text-2xl">
-                        {chunk.meaning}
-                      </p>
-                      <p className="text-blue-400/90 text-2xl">
-                        {chunk.grammar}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
         </div>
       ))}
+
+      {knowledgeSummary.length > 0 && (
+        <div className="p-6 mt-6 bg-gradient-to-br from-pink-200/20 to-pink-500/20 rounded-xl border border-white/10 shadow-lg">
+          <span className="pr-4 italic bg-clip-text text-transparent bg-gradient-to-b from-white/90 to-white/70 text-3xl font-bold uppercase inline-block">
+            Knowledge Summary
+          </span>
+          <ul className="mt-4 space-y-4">
+            {knowledgeSummary.map((item, index) => (
+              <li
+                key={`${index}-${item}`}
+                className="flex gap-3 text-2xl text-white/90 leading-snug"
+              >
+                <span className="text-green-300/90">•</span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 };
