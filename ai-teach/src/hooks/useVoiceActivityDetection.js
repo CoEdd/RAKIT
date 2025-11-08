@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const DEFAULT_OPTIONS = Object.freeze({
-  volumeThreshold: 0.04,
+  volumeThreshold: 0.03,
   minSpeechDuration: 150,
   silenceDuration: 1000,
   analyserSmoothing: 0.9,

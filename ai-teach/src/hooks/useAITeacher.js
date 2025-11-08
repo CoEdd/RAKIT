@@ -15,6 +15,345 @@ const VITAL_LABELS = {
   temperature: "Temperature",
 };
 
+const buildEmptyAssessment = () => ({
+  bloodPressure: "No data",
+  oxygen: "No data",
+  weight: "No data",
+  temperature: "No data",
+});
+
+const findNumber = (input) => {
+  if (!input) {
+    return null;
+  }
+  const match = input.match(/(-?\d+(?:\.\d+)?)/);
+  if (!match) {
+    return null;
+  }
+  return parseFloat(match[1]);
+};
+
+const interpretConfirmation = (input) => {
+  if (!input) {
+    return null;
+  }
+
+  const normalized = input.trim().toLowerCase();
+  if (!normalized) {
+    return null;
+  }
+
+  const positivePatterns = [
+    /^y(es)?\b/,
+    /\b(correct|right|sure|affirmative|absolutely|yep|yeah)\b/,
+  ];
+  const negativePatterns = [
+    /^n(o)?\b/,
+    /\bnot really\b/,
+    /\bnope\b/,
+    /\bwrong\b/,
+    /\bnegative\b/,
+  ];
+
+  if (positivePatterns.some((pattern) => pattern.test(normalized))) {
+    return "yes";
+  }
+
+  if (negativePatterns.some((pattern) => pattern.test(normalized))) {
+    return "no";
+  }
+
+  return null;
+};
+
+const parseAgeValue = (input) => {
+  const numeric = findNumber(input);
+  if (numeric == null) {
+    return {
+      success: false,
+      prompt: "Sorry, I didn't catch that — please share your age in years.",
+    };
+  }
+
+  const rounded = Math.round(numeric);
+  if (Number.isNaN(rounded) || rounded < 1 || rounded > 120) {
+    return {
+      success: false,
+      prompt: "Could you tell me your age as a number between 1 and 120 years?",
+    };
+  }
+
+  return {
+    success: true,
+    value: rounded,
+    display: `${rounded}`,
+  };
+};
+
+const parseGenderValue = (input) => {
+  if (!input) {
+    return {
+      success: false,
+      prompt: "Could you let me know how you identify? For example, male, female, non-binary, or prefer not to say.",
+    };
+  }
+
+  const normalized = input.trim().toLowerCase();
+  if (!normalized) {
+    return {
+      success: false,
+      prompt: "Could you let me know how you identify? For example, male, female, non-binary, or prefer not to say.",
+    };
+  }
+
+  const replacePunctuation = normalized.replace(/[.,;:!?]/g, " ");
+
+  if (/(^|\b)(male|man|men|boy)($|\b)/.test(replacePunctuation)) {
+    return {
+      success: true,
+      value: "Male",
+      display: "Male",
+    };
+  }
+
+  if (/(^|\b)(female|woman|women|girl)($|\b)/.test(replacePunctuation)) {
+    return {
+      success: true,
+      value: "Female",
+      display: "Female",
+    };
+  }
+
+  if (/(^|\b)(non[-\s]?binary|nonbinary)($|\b)/.test(replacePunctuation)) {
+    return {
+      success: true,
+      value: "Non-binary",
+      display: "Non-binary",
+    };
+  }
+
+  if (/(^|\b)(prefer\s+not\s+to\s+say|prefer\s+not)($|\b)/.test(replacePunctuation)) {
+    return {
+      success: true,
+      value: "Prefer not to say",
+      display: "Prefer not to say",
+    };
+  }
+
+  if (/(^|\b)(transgender|trans)($|\b)/.test(replacePunctuation)) {
+    return {
+      success: true,
+      value: "Transgender",
+      display: "Transgender",
+    };
+  }
+
+  return {
+    success: false,
+    prompt: "Could you let me know how you identify? For example, male, female, non-binary, or prefer not to say.",
+  };
+};
+
+const parseHeightValue = (input) => {
+  const normalized = input ? input.toLowerCase() : "";
+  const baseNumber = findNumber(input);
+
+  if (baseNumber == null) {
+    return {
+      success: false,
+      prompt: "Sorry, I didn’t quite catch that — could you share your height in centimeters?",
+    };
+  }
+
+  let centimeters = baseNumber;
+  const hasCentimeterUnit = /cm|centimet(er|re)s?/.test(normalized);
+  const hasMeterUnit = /\b(m|meter|metre)s?\b/.test(normalized);
+  const hasFootUnit = /\b(ft|feet|foot)\b/.test(normalized);
+  const hasInchUnit = /\b(in|inch|inches)\b/.test(normalized);
+
+  if (hasCentimeterUnit) {
+    centimeters = baseNumber;
+  } else if (hasFootUnit || hasInchUnit) {
+    let total = 0;
+    const footMatch = normalized.match(/(\d+(?:\.\d+)?)\s*(?:ft|feet|foot)/);
+    const inchMatch = normalized.match(/(\d+(?:\.\d+)?)\s*(?:in|inch|inches)/);
+
+    if (footMatch) {
+      total += parseFloat(footMatch[1]) * 30.48;
+    }
+    if (inchMatch) {
+      total += parseFloat(inchMatch[1]) * 2.54;
+    }
+
+    if (!footMatch && !inchMatch) {
+      total = baseNumber * 30.48;
+    }
+
+    centimeters = total;
+  } else if (hasMeterUnit || centimeters <= 3) {
+    centimeters = baseNumber * 100;
+  }
+
+  const rounded = Math.round(centimeters);
+  if (Number.isNaN(rounded) || rounded < 50 || rounded > 250) {
+    return {
+      success: false,
+      prompt: "Please share your height in centimeters between 50 and 250 cm.",
+    };
+  }
+
+  return {
+    success: true,
+    value: rounded,
+    display: `${rounded} cm`,
+  };
+};
+
+const parseWeightValue = (input) => {
+  const numeric = findNumber(input);
+  if (numeric == null) {
+    return {
+      success: false,
+      prompt: "Sorry, I didn’t catch that — could you share your weight in kilograms?",
+    };
+  }
+
+  const normalized = input ? input.toLowerCase() : "";
+  let kilograms = numeric;
+
+  if (/\b(lb|lbs|pound|pounds)\b/.test(normalized)) {
+    kilograms = numeric * 0.45359237;
+  } else if (/\bst(one)?s?\b/.test(normalized)) {
+    kilograms = numeric * 6.35029318;
+  }
+
+  if (kilograms < 20 || kilograms > 350) {
+    return {
+      success: false,
+      prompt: "Please share your weight in kilograms between 20 and 350 kg.",
+    };
+  }
+
+  const rounded = Math.round(kilograms * 10) / 10;
+
+  return {
+    success: true,
+    value: rounded,
+    display: `${rounded} kg`,
+  };
+};
+
+const DEMOGRAPHIC_FIELDS = [
+  {
+    key: "age",
+    label: "Age",
+    askPrompt: "Let's start with your age. How old are you?",
+    ackPrompt: (display) => `Perfect. I've noted your age as ${display} years old.`,
+    retryPrompt: "No worries, just let me know your age in years.",
+    parse: parseAgeValue,
+    summary: (value) => (value != null ? `${value}` : "—"),
+  },
+  {
+    key: "gender",
+    label: "Gender",
+    askPrompt: "Thank you. How do you identify your gender?",
+    ackPrompt: (display) => `Great, I've saved your gender as ${display}.`,
+    retryPrompt: "Could you tell me how you identify? For example, male, female, non-binary, or prefer not to say.",
+    parse: parseGenderValue,
+    summary: (value) => value || "—",
+  },
+  {
+    key: "height",
+    label: "Height",
+    askPrompt: "Next, what's your height in centimeters?",
+    ackPrompt: (display) => `Thank you. I've recorded your height as ${display}.`,
+    retryPrompt: "Please share your height in centimeters.",
+    parse: parseHeightValue,
+    summary: (value) => (value != null ? `${value} cm` : "—"),
+  },
+  {
+    key: "weight",
+    label: "Weight",
+    askPrompt: "Lastly, what’s your current weight in kilograms?",
+    ackPrompt: (display) => `All set. I've saved your weight as ${display}.`,
+    retryPrompt: "Could you tell me your weight in kilograms?",
+    parse: parseWeightValue,
+    summary: (value) => (value != null ? `${value} kg` : "—"),
+  },
+];
+
+const HEALTH_QUESTIONS = [
+  {
+    key: "conditions",
+    prompt: "Do you have any chronic conditions like diabetes, high blood pressure, or asthma?",
+    ack: "Thanks.",
+    nextLead: "Next up —",
+  },
+  {
+    key: "medications",
+    prompt: "Are you currently taking any medications or supplements?",
+    ack: "Appreciate it.",
+    nextLead: "Okay, two more to go.",
+  },
+  {
+    key: "familyHistory",
+    prompt: "Any family history of conditions such as heart disease, cancer, or diabetes?",
+    ack: "Noted.",
+    nextLead: "Last question —",
+  },
+  {
+    key: "allergies",
+    prompt: "Do you have any known allergies — to food, medicine, or environment?",
+    ack: "Thanks, that helps.",
+  },
+];
+
+const HEALTH_SUMMARY_LABELS = {
+  conditions: "Conditions",
+  medications: "Medications",
+  familyHistory: "Family history",
+  allergies: "Allergies",
+};
+
+const normalizeHealthSurveyValue = (raw) => {
+  if (!raw) {
+    return null;
+  }
+
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  const sanitized = trimmed.replace(/[.!?]+$/u, "").trim();
+
+  if (/^(?:no|none|nothing|nil|n\/?a|nope|negative)$/i.test(sanitized)) {
+    return "none";
+  }
+
+  return trimmed;
+};
+
+const buildHealthSurveySummary = (collected) => {
+  const lines = Object.entries(HEALTH_SUMMARY_LABELS).map(([key, label]) => {
+    const value = normalizeHealthSurveyValue(collected?.[key]);
+    return `• ${label}: ${value || "none"}`;
+  });
+
+  return lines.join("\n");
+};
+
+const createInitialHealthSurveyState = () => ({
+  status: "idle",
+  currentIndex: 0,
+  collected: {
+    conditions: null,
+    medications: null,
+    familyHistory: null,
+    allergies: null,
+  },
+});
+
 const buildVitalsBoard = (vitals) =>
   Object.entries(vitals)
     .filter(([, value]) => Boolean(value))
@@ -54,6 +393,16 @@ export const useAITeacher = create((set, get) => ({
   overlayActive: false,
   recognition: null,
   knowledgeSummary: [],
+  onboarding: {
+    status: "idle",
+    fields: [],
+    currentIndex: 0,
+    awaitingConfirmation: false,
+    pendingValue: null,
+    pendingDisplay: "",
+    collected: {},
+  },
+  healthSurvey: createInitialHealthSurveyState(),
   vadEnabled: true, // Toggle for VAD feature
   vadState: "idle",
   voiceReady: false,
@@ -298,6 +647,16 @@ export const useAITeacher = create((set, get) => ({
       return;
     }
 
+    const onboardingHandled = await get().handleOnboardingInput(initial);
+    if (onboardingHandled) {
+      return;
+    }
+
+    const healthSurveyHandled = await get().handleHealthSurveyInput(initial);
+    if (healthSurveyHandled) {
+      return;
+    }
+
     const { handled, question } = get().handleVitalsCommand(initial);
     if (!question) {
       return;
@@ -357,6 +716,383 @@ export const useAITeacher = create((set, get) => ({
       console.error(error);
       set(() => ({ loading: false }));
     }
+  },
+  deliverAssistantLine: async (text, { metadata } = {}) => {
+    if (!text || !text.trim()) {
+      return null;
+    }
+
+    const teacher = get().teacher;
+    const message = {
+      id: Date.now(),
+      speech: "formal",
+      question: null,
+      answer: {
+        doctorSpeech: text,
+        english: text,
+        boardPoints: [],
+        vitalAssessment: buildEmptyAssessment(),
+        recommendedActions: [],
+        language: teacher === "Naoki" ? "malay" : "english",
+      },
+      timestamp: new Date(),
+      ...(metadata ? { metadata } : {}),
+    };
+
+    set((state) => ({
+      messages: [...state.messages, message],
+    }));
+
+    try {
+      await get().playMessage(message);
+    } catch (error) {
+      console.error("Failed to play assistant line:", error);
+      set(() => ({ loading: false }));
+    }
+
+    return message;
+  },
+  updateParameterField: async (field, value) => {
+    const sessionId = get().sessionId;
+    if (!sessionId) {
+      throw new Error("Session ID is required before updating parameters.");
+    }
+
+    try {
+      const response = await fetch("/api/parameters", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, [field]: value }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Parameter update failed with status ${response.status}`);
+      }
+
+      const data = await response.json();
+      const parameter = data?.parameter ?? null;
+
+      set(() => ({
+        parameters: parameter,
+        parametersFetchedAt: Date.now(),
+      }));
+
+      return parameter;
+    } catch (error) {
+      console.error("Parameter update error:", error);
+      throw error;
+    }
+  },
+  resetHealthSurvey: () => {
+    set({ healthSurvey: createInitialHealthSurveyState() });
+  },
+  beginHealthSurvey: async () => {
+    const survey = get().healthSurvey;
+    if (survey.status === "collecting" || survey.status === "complete") {
+      return;
+    }
+
+    const initialSurvey = createInitialHealthSurveyState();
+    set(() => ({
+      healthSurvey: {
+        ...initialSurvey,
+        status: "collecting",
+      },
+    }));
+
+    await get().deliverAssistantLine(
+      "Great, thanks! Let’s quickly go over your medical background.",
+      {
+        metadata: { phase: "health-survey", stage: "transition" },
+      }
+    );
+
+    const firstQuestion = HEALTH_QUESTIONS[0];
+    if (firstQuestion) {
+      await get().deliverAssistantLine(firstQuestion.prompt, {
+        metadata: {
+          phase: "health-survey",
+          step: firstQuestion.key,
+          stage: "ask",
+        },
+      });
+    }
+  },
+  generateMedicalSummary: async (responses) => {
+    const sessionId = get().sessionId;
+    const fallbackLines = buildHealthSurveySummary(responses);
+    const fallbackBody = fallbackLines || "• No additional details provided.";
+
+    try {
+      const res = await fetch("/api/ai/medical-summary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, responses }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`Summary request failed with status ${res.status}`);
+      }
+
+      const data = await res.json();
+      const summary = (data?.summary || "").trim() || fallbackBody;
+
+      await get().deliverAssistantLine(
+        `Got it. Here's what I understood:\n${summary}\nLet me know if anything needs correction.`,
+        {
+          metadata: {
+            phase: "health-survey",
+            stage: "summary",
+            persisted: Boolean(data?.persisted),
+          },
+        }
+      );
+    } catch (error) {
+      console.error("Failed to generate medical summary:", error);
+
+      await get().deliverAssistantLine(
+        `Got it. Here's what I understood:\n${fallbackBody}\nLet me know if anything needs correction.`,
+        {
+          metadata: {
+            phase: "health-survey",
+            stage: "summary",
+            fallback: true,
+          },
+        }
+      );
+    }
+  },
+  handleHealthSurveyInput: async (rawInput) => {
+    const survey = get().healthSurvey;
+    if (survey.status !== "collecting") {
+      return false;
+    }
+
+    const question = HEALTH_QUESTIONS[survey.currentIndex];
+    if (!question) {
+      return false;
+    }
+
+    const input = (rawInput || "").trim();
+    if (!input) {
+      await get().deliverAssistantLine(
+        "Even a quick 'none' works here — could you share something so I can note it down?",
+        {
+          metadata: {
+            phase: "health-survey",
+            step: question.key,
+            stage: "retry",
+          },
+        }
+      );
+      return true;
+    }
+
+    const nextCollected = {
+      ...survey.collected,
+      [question.key]: input,
+    };
+
+    const nextIndex = survey.currentIndex + 1;
+    const isLast = nextIndex >= HEALTH_QUESTIONS.length;
+    const updatedIndex = isLast
+      ? Math.max(survey.currentIndex, HEALTH_QUESTIONS.length - 1)
+      : nextIndex;
+
+    set(() => ({
+      healthSurvey: {
+        status: isLast ? "complete" : "collecting",
+        currentIndex: updatedIndex,
+        collected: nextCollected,
+      },
+    }));
+
+    if (!isLast) {
+      const nextQuestion = HEALTH_QUESTIONS[nextIndex];
+      const acknowledgment = question.ack || "Got it.";
+      const leadIn = question.nextLead || "Next,";
+      const followUp = `${acknowledgment} ${leadIn} ${nextQuestion.prompt}`;
+      await get().deliverAssistantLine(followUp, {
+        metadata: {
+          phase: "health-survey",
+          step: nextQuestion.key,
+          previous: question.key,
+          stage: "ask",
+        },
+      });
+    } else {
+      const finalAcknowledgment = question.ack || "Thanks, that covers it.";
+      await get().deliverAssistantLine(finalAcknowledgment, {
+        metadata: {
+          phase: "health-survey",
+          step: question.key,
+          stage: "final-ack",
+        },
+      });
+
+      await get().generateMedicalSummary(nextCollected);
+    }
+
+    return true;
+  },
+  startOnboarding: async () => {
+    const { onboarding, sessionId } = get();
+
+    if (onboarding.status !== "idle" || !sessionId) {
+      return;
+    }
+
+    get().resetHealthSurvey();
+
+    let parameters = get().parameters;
+    if (!parameters) {
+      try {
+        parameters = await get().fetchParameters({ sessionId, silent: true });
+      } catch (error) {
+        console.error("Failed to load parameters before onboarding:", error);
+      }
+    }
+
+    const missingFields = DEMOGRAPHIC_FIELDS.filter(({ key }) => {
+      const value = parameters?.[key];
+      if (value == null) {
+        return true;
+      }
+      if (typeof value === "number" && Number.isNaN(value)) {
+        return true;
+      }
+      if (typeof value === "string" && value.trim() === "") {
+        return true;
+      }
+      return false;
+    });
+
+    if (missingFields.length === 0) {
+      set(() => ({
+        onboarding: {
+          status: "complete",
+          fields: [],
+          currentIndex: 0,
+          awaitingConfirmation: false,
+          pendingValue: null,
+          pendingDisplay: "",
+          collected: {
+            age: parameters?.age ?? null,
+            gender: parameters?.gender ?? null,
+            height: parameters?.height ?? null,
+            weight: parameters?.weight ?? null,
+          },
+        },
+      }));
+      await get().beginHealthSurvey();
+      return;
+    }
+
+    set(() => ({
+      onboarding: {
+        status: "collecting",
+        fields: missingFields,
+        currentIndex: 0,
+        awaitingConfirmation: false,
+        pendingValue: null,
+        pendingDisplay: "",
+        collected: {},
+      },
+    }));
+
+    const firstField = missingFields[0];
+    const greeting = `Hello! Before we start, I'd like to know a few basic details so I can understand you better. ${firstField.askPrompt}`;
+    await get().deliverAssistantLine(greeting, {
+      metadata: { phase: "onboarding", step: firstField.key },
+    });
+  },
+  handleOnboardingInput: async (rawInput) => {
+    let onboarding = get().onboarding;
+    if (onboarding.status !== "collecting") {
+      return false;
+    }
+
+    const input = (rawInput || "").trim();
+    if (!input) {
+      return true;
+    }
+
+    const field = onboarding.fields[onboarding.currentIndex];
+    if (!field) {
+      return false;
+    }
+
+    const parsed = field.parse(input);
+    if (!parsed?.success) {
+      await get().deliverAssistantLine(parsed?.prompt || field.retryPrompt, {
+        metadata: { phase: "onboarding", step: field.key, stage: "retry" },
+      });
+      return true;
+    }
+
+    const pendingValue = parsed.value;
+    const pendingDisplay = parsed.display;
+    const nextCollected = {
+      ...onboarding.collected,
+      [field.key]: pendingValue,
+    };
+
+    try {
+      const updatedParameters = await get().updateParameterField(field.key, pendingValue);
+      const isLastStep = onboarding.currentIndex + 1 >= onboarding.fields.length;
+
+      set((state) => ({
+        onboarding: {
+          ...state.onboarding,
+          collected: nextCollected,
+          awaitingConfirmation: false,
+          pendingValue: null,
+          pendingDisplay: "",
+          currentIndex: state.onboarding.currentIndex + 1,
+          status: isLastStep ? "complete" : "collecting",
+        },
+      }));
+
+      if (!isLastStep) {
+        const nextField = onboarding.fields[onboarding.currentIndex + 1];
+        const followUp = `${field.ackPrompt(pendingDisplay)} ${nextField.askPrompt}`;
+        await get().deliverAssistantLine(followUp, {
+          metadata: { phase: "onboarding", step: nextField.key, stage: "ask" },
+        });
+      } else {
+        const params = updatedParameters || get().parameters;
+        const summaryParts = DEMOGRAPHIC_FIELDS.map(({ key, label, summary }) => {
+          const raw = params?.[key] ?? nextCollected?.[key] ?? null;
+          const formatted = summary ? summary(raw) : raw ?? "—";
+          return `${label}: ${formatted}`;
+        });
+        const summary = summaryParts.join(", ");
+        const closing = `Thanks! I've saved your details — ${summary}.`;
+        await get().deliverAssistantLine(closing, {
+          metadata: { phase: "onboarding-summary" },
+        });
+        await get().beginHealthSurvey();
+      }
+    } catch (error) {
+      console.error("Failed to update demographic detail:", error);
+      set((state) => ({
+        onboarding: {
+          ...state.onboarding,
+          awaitingConfirmation: false,
+          pendingValue: null,
+          pendingDisplay: "",
+        },
+      }));
+
+      await get().deliverAssistantLine(
+        "I ran into a problem saving that detail. Could you share it again?",
+        {
+          metadata: { phase: "onboarding", step: field.key, stage: "retry" },
+        }
+      );
+    }
+
+    return true;
   },
   playMessage: async (message) => {
     // Stop any currently playing audio first

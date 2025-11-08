@@ -19,6 +19,9 @@ export default function Home() {
   const setOverlayActive = useAITeacher((state) => state.setOverlayActive);
   const selectLanguage = useAITeacher((state) => state.selectLanguage);
   const setTeacher = useAITeacher((state) => state.setTeacher);
+  const startOnboarding = useAITeacher((state) => state.startOnboarding);
+  const onboardingStatus = useAITeacher((state) => state.onboarding.status);
+  const sessionId = useAITeacher((state) => state.sessionId);
   const tutorialVisible = useAITeacher((state) => state.tutorialVisible);
   const searchParams = useSearchParams();
 
@@ -62,6 +65,17 @@ export default function Home() {
       initSession();
     }
   };
+
+  useEffect(() => {
+    if (
+      !showActivation &&
+      !tutorialVisible &&
+      sessionId &&
+      onboardingStatus === "idle"
+    ) {
+      startOnboarding();
+    }
+  }, [showActivation, tutorialVisible, sessionId, onboardingStatus, startOnboarding]);
 
   return (
     <main className="h-screen min-h-screen relative">

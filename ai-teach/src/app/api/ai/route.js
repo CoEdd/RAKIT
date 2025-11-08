@@ -27,21 +27,27 @@ export async function GET(req) {
     }
   }
 
-  // Fetch previous conversation history from MongoDB
+  // Fetch previous conversation history and medical summary from MongoDB
   let conversationHistory = [];
   let session = null;
   let sessionParameters = null;
+  let medicalSummary = null;
   if (sessionId) {
     try {
       await connectToDatabase();
       session = await Session.findOne({ sessionId });
       
-      if (session && session.messages) {
+      if (session) {
+        // Extract medical summary if available
+        medicalSummary = session.medicalSummary || null;
+        
         // Convert stored messages to OpenAI format
-        conversationHistory = session.messages.map(msg => ({
-          role: msg.role,
-          content: msg.content
-        }));
+        if (session.messages) {
+          conversationHistory = session.messages.map(msg => ({
+            role: msg.role,
+            content: msg.content
+          }));
+        }
       }
 
       sessionParameters = await getSessionParameters(sessionId);
@@ -54,7 +60,12 @@ export async function GET(req) {
     ? JSON.stringify(sessionParameters, null, 2)
     : "No session parameters are currently recorded for this session.";
 
-  // Build messages array with conversation history
+  // Prepare medical context summary
+  const medicalContext = medicalSummary
+    ? `\n\n=== PATIENT MEDICAL BACKGROUND ===\n${medicalSummary}\n\nNote: Use this medical background as context for continuity and personalization. Do not repeat this information unless directly relevant to the current question.`
+    : "\n\n=== PATIENT MEDICAL BACKGROUND ===\nNo medical summary available yet.";
+
+  // Build messages array with conversation history and medical context
   const messages = [
     {
       role: "system",
@@ -62,7 +73,7 @@ export async function GET(req) {
 You hold a conversational exchange with the patient, explain findings clearly, and never provide diagnostic certainty.
 You must reference any vital signs that are provided: ${JSON.stringify(vitals)}.
 Use a ${speechTone} bedside manner, keep sentences short, and avoid jargon.
-Respond in ${language}.`,
+Respond in ${language}.${medicalContext}`,
     },
     {
       role: "system",
