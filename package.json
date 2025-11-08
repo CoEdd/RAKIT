@@ -1,0 +1,40 @@
+{
+  "name": "rakit",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "System 3: Patient Dashboard & Report Portal backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node dashboardDB/server.js",
+    "dev": "nodemon dashboardDB/server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CoEdd/RAKIT.git"
+  },
+  "keywords": [],
+  "author": "Skibidizz",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/CoEdd/RAKIT/issues"
+  },
+  "homepage": "https://github.com/CoEdd/RAKIT#readme",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "ejs": "^3.1.9",
+    "express": "^5.1.0",
+    "helmet": "^7.1.0",
+    "joi": "^17.13.3",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.19.2",
+    "morgan": "^1.10.0",
+    "nodemailer": "^6.9.15",
+    "puppeteer": "^23.8.1",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.0"
+  }
+}

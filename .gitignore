@@ -205,3 +205,48 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+#.env for Nodejs
+.env
+
+########################################
+# Node / Next.js / Monorepo additions  #
+########################################
+
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+
+# General build artifacts
+dist/
+build/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Environment files (keep only example)
+.env
+.env.*
+!.env.example
+
+# Caches / Temp
+.vercel
+.turbo/
+.cache/
+coverage/
+tmp/
+cache/
+
