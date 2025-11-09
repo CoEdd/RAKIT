@@ -935,6 +935,38 @@ export const useAITeacher = create((set, get) => ({
 
     return true;
   },
+  generateSymptomSummary: async (conversationContext = "") => {
+    const sessionId = get().sessionId;
+    if (!sessionId) {
+      console.error("Cannot generate symptom summary without sessionId");
+      return null;
+    }
+
+    try {
+      const res = await fetch("/api/ai/symptom-summary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, conversationContext }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`Symptom summary request failed with status ${res.status}`);
+      }
+
+      const data = await res.json();
+      const summary = (data?.summary || "").trim();
+
+      console.log("✅ Symptom summary generated:", {
+        summary,
+        persisted: data?.persisted,
+      });
+
+      return summary;
+    } catch (error) {
+      console.error("Failed to generate symptom summary:", error);
+      return null;
+    }
+  },
   startOnboarding: async () => {
     const { onboarding, sessionId } = get();
 

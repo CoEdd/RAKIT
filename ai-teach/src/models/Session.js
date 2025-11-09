@@ -32,6 +32,10 @@ const SessionSchema = new mongoose.Schema({
     type: String,
     default: null
   },
+  symptomSummary: {
+    type: String,
+    default: null
+  },
   createdAt: {
     type: Date,
     default: Date.now

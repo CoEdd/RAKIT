@@ -17,6 +17,7 @@ export const TypingBox = () => {
   
   const [question, setQuestion] = useState("");
   const [isClient, setIsClient] = useState(false);
+  const [isSpacebarPressed, setIsSpacebarPressed] = useState(false);
 
   // Use teacher to determine language consistently
   const currentLanguage = teacher === "Naoki" ? "ms-MY" : "en-US";
@@ -75,6 +76,58 @@ export const TypingBox = () => {
     setIsClient(true);
   }, []);
 
+  // Push-to-talk with spacebar (only when VAD is disabled)
+  useEffect(() => {
+    if (!isClient || vadEnabled || !supported) {
+      return;
+    }
+
+    const handleKeyDown = (e) => {
+      // Ignore if user is typing in an input or textarea
+      if (e.target.matches("input, textarea")) {
+        return;
+      }
+
+      // Ignore if spacebar is already pressed (prevent repeat events)
+      if (e.code === "Space" && !isManualRecording && !isSpacebarPressed) {
+        e.preventDefault(); // Prevent page scrolling
+        setIsSpacebarPressed(true);
+        console.log("🎤 [Push-to-Talk] Spacebar pressed, starting recording...");
+        startManualRecording();
+      }
+    };
+
+    const handleKeyUp = (e) => {
+      // Ignore if user is typing in an input or textarea
+      if (e.target.matches("input, textarea")) {
+        return;
+      }
+
+      if (e.code === "Space" && isManualRecording && isSpacebarPressed) {
+        e.preventDefault();
+        setIsSpacebarPressed(false);
+        console.log("🎤 [Push-to-Talk] Spacebar released, stopping recording...");
+        stopManualRecording();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keyup", handleKeyUp);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keyup", handleKeyUp);
+    };
+  }, [
+    isClient,
+    vadEnabled,
+    supported,
+    isManualRecording,
+    isSpacebarPressed,
+    startManualRecording,
+    stopManualRecording,
+  ]);
+
   useEffect(() => {
     if (!vadEnabled || !voiceReady) {
       setVadState("idle");
@@ -112,6 +165,15 @@ export const TypingBox = () => {
               ? "Just start speaking, or type your question below."
               : "Type your question below or use the record button."}
           </p>
+          {/* Push-to-talk hint when VAD is off */}
+          {isClient && supported && !vadEnabled && (
+            <p className="text-white/50 text-xs mt-1 flex items-center gap-1">
+              <span className="px-1.5 py-0.5 bg-white/10 rounded border border-white/20 font-mono text-[10px]">
+                SPACE
+              </span>
+              Hold spacebar to talk
+            </p>
+          )}
         </div>
         
         {/* VAD Toggle */}
@@ -195,19 +257,19 @@ export const TypingBox = () => {
           {isClient && supported && !vadEnabled && (
             <button
               onClick={handleManualCapture}
-              className={`px-3 py-2 rounded-full text-sm font-medium transition-colors border flex items-center gap-2 ${
-                isManualRecording
-                  ? "bg-red-500/80 text-white border-red-400/80 hover:bg-red-500"
+              className={`px-3 py-2 rounded-full text-sm font-medium transition-all border flex items-center gap-2 ${
+                isManualRecording || isSpacebarPressed
+                  ? "bg-red-500/80 text-white border-red-400/80 hover:bg-red-500 shadow-lg shadow-red-500/50 animate-pulse"
                   : "bg-blue-500/30 text-blue-100 border-blue-400/60 hover:bg-blue-500/40"
               } ${permissionDenied ? "opacity-50 cursor-not-allowed" : ""}`}
               disabled={permissionDenied || loading || isProcessing}
               title={
-                isManualRecording
-                  ? "Stop recording"
-                  : "Start a manual voice recording"
+                isManualRecording || isSpacebarPressed
+                  ? "Recording... (release spacebar to stop)"
+                  : "Click to record or hold spacebar"
               }
             >
-              {isManualRecording ? "⏹️ Stop" : "🎙️ Record"}
+              {isManualRecording || isSpacebarPressed ? "⏹️ Stop" : "🎙️ Record"}
             </button>
           )}
 

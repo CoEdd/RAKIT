@@ -32,6 +32,7 @@ export async function GET(req) {
   let session = null;
   let sessionParameters = null;
   let medicalSummary = null;
+  let symptomSummary = null;
   if (sessionId) {
     try {
       await connectToDatabase();
@@ -40,6 +41,9 @@ export async function GET(req) {
       if (session) {
         // Extract medical summary if available
         medicalSummary = session.medicalSummary || null;
+        
+        // Extract symptom summary if available
+        symptomSummary = session.symptomSummary || null;
         
         // Convert stored messages to OpenAI format
         if (session.messages) {
@@ -65,6 +69,38 @@ export async function GET(req) {
     ? `\n\n=== PATIENT MEDICAL BACKGROUND ===\n${medicalSummary}\n\nNote: Use this medical background as context for continuity and personalization. Do not repeat this information unless directly relevant to the current question.`
     : "\n\n=== PATIENT MEDICAL BACKGROUND ===\nNo medical summary available yet.";
 
+  // Determine if SOCrates symptom exploration should be activated
+  // Trigger when: medical summary exists AND symptom summary doesn't exist yet
+  const shouldActivateSOCrates = medicalSummary && !symptomSummary;
+
+  // SOCrates framework instruction (injected when appropriate)
+  const socratesContext = shouldActivateSOCrates
+    ? `\n\n=== CLINICAL REASONING FRAMEWORK ===
+The next step is to explore the user's current symptoms using the SOCrates clinical framework.
+Use the SOCrates structure to guide your questioning naturally based on context:
+  - S: Site (Where is the symptom felt?)
+  - O: Onset (When did it start?)
+  - C: Character (What does it feel like?)
+  - R: Radiation (Does it spread anywhere?)
+  - A: Associated symptoms (Any other issues?)
+  - T: Time course (Is it constant or intermittent?)
+  - E: Exacerbating/Relieving factors (What worsens or relieves it?)
+  - S: Severity (How bad is it on a scale of 1–10?)
+
+IMPORTANT GUIDELINES:
+- Do NOT rigidly follow the order — ask conversationally, adapting to the user's previous answers.
+- Use empathy and natural flow; the user should feel like speaking to a real clinician.
+- Keep questions brief and avoid medical jargon unless necessary.
+- Summarize the findings internally for reasoning; do not output the framework labels to the user.
+- Once all relevant information is gathered, you may proceed to clinical reasoning.
+- The symptom information will be stored separately for future reference.`
+    : "";
+
+  // Include existing symptom summary in context if available
+  const symptomContext = symptomSummary
+    ? `\n\n=== CURRENT SYMPTOMS (Previously Gathered) ===\n${symptomSummary}\n\nNote: These symptoms were explored in detail. Use this information for clinical reasoning and follow-up.`
+    : "";
+
   // Build messages array with conversation history and medical context
   const messages = [
     {
@@ -73,7 +109,7 @@ export async function GET(req) {
 You hold a conversational exchange with the patient, explain findings clearly, and never provide diagnostic certainty.
 You must reference any vital signs that are provided: ${JSON.stringify(vitals)}.
 Use a ${speechTone} bedside manner, keep sentences short, and avoid jargon.
-Respond in ${language}.${medicalContext}`,
+Respond in ${language}.${medicalContext}${symptomContext}${socratesContext}`,
     },
     {
       role: "system",
