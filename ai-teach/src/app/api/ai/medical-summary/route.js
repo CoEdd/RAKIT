@@ -1,10 +1,6 @@
-import OpenAI from "openai";
+import { createChatCompletion } from "@/lib/deepseek";
 import connectToDatabase from "@/lib/mongodb";
 import Session from "@/models/Session";
-
-const openai = new OpenAI({
-  apiKey: process.env["OPENAI_API_KEY"],
-});
 
 const normalizeValue = (value) => {
   if (value == null) {
@@ -56,10 +52,14 @@ export async function POST(req) {
       },
     ];
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+    const completion = await createChatCompletion({
       messages: summaryMessages,
+      temperature: 0.7,
+      max_tokens: 500,
     });
+
+    // Log which provider was used
+    console.log(`🤖 Medical Summary - Provider: ${completion.provider} ${completion.fallbackUsed ? '(fallback)' : ''}`);
 
     const aiSummary = completion?.choices?.[0]?.message?.content?.trim();
     const summaryText = aiSummary && aiSummary.length > 0

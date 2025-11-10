@@ -248,7 +248,7 @@ const DEMOGRAPHIC_FIELDS = [
     key: "age",
     label: "Age",
     askPrompt: "Let's start with your age. How old are you?",
-    ackPrompt: (display) => `Perfect. I've noted your age as ${display} years old.`,
+    ackPrompt: (display) => `Perfect. ${display} years old.`,
     retryPrompt: "No worries, just let me know your age in years.",
     parse: parseAgeValue,
     summary: (value) => (value != null ? `${value}` : "—"),
@@ -256,9 +256,9 @@ const DEMOGRAPHIC_FIELDS = [
   {
     key: "gender",
     label: "Gender",
-    askPrompt: "Thank you. How do you identify your gender?",
-    ackPrompt: (display) => `Great, I've saved your gender as ${display}.`,
-    retryPrompt: "Could you tell me how you identify? For example, male, female, non-binary, or prefer not to say.",
+    askPrompt: "How do you identify your gender?",
+    ackPrompt: (display) => `Great, ${display}.`,
+    retryPrompt: "Could you tell me how you identify? For example, male or female",
     parse: parseGenderValue,
     summary: (value) => value || "—",
   },
@@ -266,7 +266,7 @@ const DEMOGRAPHIC_FIELDS = [
     key: "height",
     label: "Height",
     askPrompt: "Next, what's your height in centimeters?",
-    ackPrompt: (display) => `Thank you. I've recorded your height as ${display}.`,
+    ackPrompt: (display) => `Thank you. ${display}.`,
     retryPrompt: "Please share your height in centimeters.",
     parse: parseHeightValue,
     summary: (value) => (value != null ? `${value} cm` : "—"),
@@ -275,7 +275,7 @@ const DEMOGRAPHIC_FIELDS = [
     key: "weight",
     label: "Weight",
     askPrompt: "Lastly, what’s your current weight in kilograms?",
-    ackPrompt: (display) => `All set. I've saved your weight as ${display}.`,
+    ackPrompt: (display) => `All set. ${display}.`,
     retryPrompt: "Could you tell me your weight in kilograms?",
     parse: parseWeightValue,
     summary: (value) => (value != null ? `${value} kg` : "—"),
@@ -411,6 +411,7 @@ export const useAITeacher = create((set, get) => ({
   hardwareMessage: null,
   micPermission: "unknown", // unknown | pending | granted | denied
   hardwareHandshakeAttempts: 0,
+  shouldShowEndSessionPrompt: false, // Flag to show end session modal
   
   initSession: async () => {
     if (!get().sessionId) {
@@ -699,11 +700,22 @@ export const useAITeacher = create((set, get) => ({
             .filter(Boolean)
         : [];
 
+      // Check if AI triggered END_SESSION action
+      const shouldEndSession = data.action === "END_SESSION";
+      
+      // Also check phrase detection as fallback
+      const suggestsEndSession = shouldEndSession || get().detectEndSessionSuggestion(data.doctorSpeech);
+
+      if (shouldEndSession) {
+        console.log("🎯 END_SESSION action detected - triggering session completion");
+      }
+
       set(() => ({
         currentMessage: message,
         boardNotes: [...buildVitalsBoard(get().vitals), ...(message.boardPoints || [])],
         lastAssessment: message.vitalAssessment,
         knowledgeSummary,
+        shouldShowEndSessionPrompt: suggestsEndSession,
       }));
 
       set((state) => ({
@@ -967,6 +979,91 @@ export const useAITeacher = create((set, get) => ({
       return null;
     }
   },
+
+  /**
+   * Check if AI response suggests ending the session
+   * Looks for phrases like "Would you like to end the session?"
+   */
+  detectEndSessionSuggestion: (aiResponse) => {
+    if (!aiResponse) return false;
+
+    const response = aiResponse.toLowerCase();
+    const endSessionPhrases = [
+      "would you like to end the session",
+      "would you like to book an appointment",
+      "shall we end the session",
+      "end the session and book",
+      "complete the consultation",
+      "finish the session",
+      "book an appointment",
+      "schedule an appointment",
+    ];
+
+    return endSessionPhrases.some((phrase) => response.includes(phrase));
+  },
+
+  /**
+   * Complete the session and generate QR code
+   */
+  completeSession: async () => {
+    const sessionId = get().sessionId;
+    if (!sessionId) {
+      console.error("Cannot complete session without sessionId");
+      return null;
+    }
+
+    try {
+      const res = await fetch("/api/sessions/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`Session completion failed with status ${res.status}`);
+      }
+
+      const data = await res.json();
+
+      console.log("✅ Session completed:", {
+        sessionId,
+        completed: data.completed,
+        completedAt: data.completedAt,
+      });
+
+      return {
+        qrCodeUrl: data.qrCodeUrl,
+        appointmentUrl: data.appointmentUrl,
+        sessionData: data.sessionData,
+        diagnosticSummary: data.diagnosticSummary,
+      };
+    } catch (error) {
+      console.error("Failed to complete session:", error);
+      return null;
+    }
+  },
+
+  /**
+   * Continue consultation after user declines to end
+   * This triggers a natural continuation with health assessment
+   */
+  continueConsultation: async () => {
+    console.log("🔄 User chose to continue consultation");
+    
+    // Hide the end session prompt
+    set({ shouldShowEndSessionPrompt: false });
+    
+    // Send a continuation message with special marker
+    // The AI will detect [continuation_flow] and provide health assessment
+    const continuationMessage = "[continuation_flow] I'd like to continue the consultation.";
+    
+    try {
+      await get().askAI(continuationMessage);
+    } catch (error) {
+      console.error("Failed to continue consultation:", error);
+    }
+  },
+
   startOnboarding: async () => {
     const { onboarding, sessionId } = get();
 

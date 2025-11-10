@@ -36,6 +36,26 @@ const SessionSchema = new mongoose.Schema({
     type: String,
     default: null
   },
+  diagnosticSummary: {
+    type: String,
+    default: null
+  },
+  postSocratesExchanges: {
+    type: Number,
+    default: 0
+  },
+  completed: {
+    type: Boolean,
+    default: false
+  },
+  completedAt: {
+    type: Date,
+    default: null
+  },
+  appointmentQRCode: {
+    type: String,
+    default: null
+  },
   createdAt: {
     type: Date,
     default: Date.now
