@@ -38,7 +38,7 @@ export async function POST(req) {
         completedAt: session.completedAt,
         qrCodeUrl: session.appointmentQRCode,
         diagnosticSummary: session.diagnosticSummary,
-        appointmentUrl: `https://rakitsystem3.vercel.com/sessionId=${sessionId}`,
+        appointmentUrl: `https://rakit-dashboard.vercel.app/sessionId=${sessionId}`,
       });
     }
 
@@ -65,7 +65,7 @@ export async function POST(req) {
     }
 
     // Generate appointment booking URL
-    const appointmentUrl = `https://rakitsystem3.vercel.com/sessionId=${sessionId}`;
+    const appointmentUrl = `https://rakit-dashboard.vercel.app/sessionId=${sessionId}`;
 
     // Generate QR code as data URL
     const qrCodeDataUrl = await QRCode.toDataURL(appointmentUrl, {
@@ -147,7 +147,7 @@ export async function GET(req) {
       completedAt: session.completedAt,
       appointmentQRCode: session.appointmentQRCode,
       appointmentUrl: session.completed
-        ? `https://rakitsystem3.vercel.com/sessionId=${sessionId}`
+        ? `https://rakit-dashboard.vercel.app/sessionId=${sessionId}`
         : null,
     });
   } catch (error) {

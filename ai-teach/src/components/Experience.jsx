@@ -11,13 +11,15 @@ import {
 } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Leva, button, useControls } from "leva";
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { degToRad } from "three/src/math/MathUtils";
 import { BoardSettings } from "./BoardSettings";
 import { MessagesList } from "./MessagesList";
 import { ParameterPanel } from "./ParameterPanel";
 import { Teacher } from "./Teacher";
 import { TypingBox } from "./TypingBox";
+import { EndSessionModal } from "./EndSessionModal";
+import { LogOut } from "lucide-react";
 
 const itemPlacement = {
   default: {
@@ -56,14 +58,70 @@ export const Experience = () => {
   const teacher = useAITeacher((state) => state.teacher);
   const classroom = useAITeacher((state) => state.classroom);
   const overlayActive = useAITeacher((state) => state.overlayActive);
+  const completeSession = useAITeacher((state) => state.completeSession);
+  const sessionId = useAITeacher((state) => state.sessionId);
+
+  const [showEndModal, setShowEndModal] = useState(false);
+  const [endSessionData, setEndSessionData] = useState(null);
+  const [isCompleting, setIsCompleting] = useState(false);
+
+  const handleEndSession = async () => {
+    setIsCompleting(true);
+    const data = await completeSession();
+    if (data) {
+      setEndSessionData(data);
+    }
+    setIsCompleting(false);
+  };
+
+  const handleCloseModal = () => {
+    setShowEndModal(false);
+    setEndSessionData(null);
+  };
+
+  // Apply blur effect when modal is open
+  const canvasWrapperClasses = `absolute inset-0 transition-all duration-300 ease-out ${
+    showEndModal
+      ? "pointer-events-none filter blur-md scale-[0.98]"
+      : "pointer-events-auto"
+  }`;
+
+  const uiWrapperClasses = `z-10 md:justify-center fixed bottom-4 left-4 right-4 flex gap-3 flex-wrap justify-stretch transition-all duration-300 ease-out ${
+    showEndModal ? "filter blur-sm opacity-50 pointer-events-none" : ""
+  }`;
 
   return (
     <>
-      <div className="z-10 md:justify-center fixed bottom-4 left-4 right-4 flex gap-3 flex-wrap justify-stretch">
+      <div className={uiWrapperClasses}>
         <TypingBox />
       </div>
-      <Leva hidden />
-      <Loader />
+
+      {/* End Session Button - Bottom Right */}
+      {sessionId && !overlayActive && !showEndModal && (
+        <button
+          onClick={() => setShowEndModal(true)}
+          className="fixed bottom-4 right-4 z-20 flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg shadow-lg transition-all duration-200 text-sm font-medium group"
+          title="End Session"
+        >
+          <LogOut className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+          <span className="hidden sm:inline">End Session</span>
+        </button>
+      )}
+
+      {/* End Session Modal */}
+      <EndSessionModal
+        isOpen={showEndModal}
+        onClose={handleCloseModal}
+        onConfirm={handleEndSession}
+        onContinue={handleCloseModal}
+        sessionData={endSessionData?.sessionData}
+        qrCodeUrl={endSessionData?.qrCodeUrl}
+        appointmentUrl={endSessionData?.appointmentUrl}
+      />
+
+      <div className={canvasWrapperClasses}>
+        <Leva hidden />
+        <Loader />
       <Canvas
         camera={{
           position: [0, 0, 0.0001],
@@ -102,6 +160,7 @@ export const Experience = () => {
           </Float>
         </Suspense>
       </Canvas>
+      </div>
     </>
   );
 };
