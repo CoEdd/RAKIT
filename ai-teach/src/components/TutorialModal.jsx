@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useAITeacher } from "@/hooks/useAITeacher";
 
-const DEFAULT_TUTORIAL_URL = "http://127.0.0.1:5500/tutorial.html";
+const DEFAULT_TUTORIAL_URL = "http://localhost:2000";
 const HANDSHAKE_TIMEOUT_MS = 10_000;
 
 const statusCopy = {
