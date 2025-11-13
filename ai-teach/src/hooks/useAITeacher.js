@@ -403,7 +403,7 @@ export const useAITeacher = create((set, get) => ({
     collected: {},
   },
   healthSurvey: createInitialHealthSurveyState(),
-  vadEnabled: true, // Toggle for VAD feature
+  vadEnabled: false, // Toggle for VAD feature - OFF by default
   vadState: "idle",
   voiceReady: false,
   tutorialVisible: false,

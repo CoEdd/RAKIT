@@ -38,34 +38,43 @@ export async function POST(req) {
         completedAt: session.completedAt,
         qrCodeUrl: session.appointmentQRCode,
         diagnosticSummary: session.diagnosticSummary,
-        appointmentUrl: `https://rakit-dashboard.vercel.app/sessionId=${sessionId}`,
+        appointmentUrl: `https://rakit-dashboard.vercel.app/report?session=${sessionId}`,
       });
     }
 
     // Generate end-of-session diagnostic summary
+    // Only generate if there's meaningful conversation and health data
     let diagnosticSummary = null;
-    try {
-      console.log(`🔍 Generating diagnostic summary for session ${sessionId}...`);
-      const diagnosticRes = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/ai/diagnostic-summary`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId }),
-      });
+    
+    const hasConversation = session.messages && session.messages.length >= 4; // At least 2 exchanges
+    const hasHealthData = session.medicalSummary || session.symptomSummary;
+    
+    if (hasConversation && hasHealthData) {
+      try {
+        console.log(`🔍 Generating diagnostic summary for session ${sessionId}...`);
+        const diagnosticRes = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/ai/diagnostic-summary`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId }),
+        });
 
-      if (diagnosticRes.ok) {
-        const diagnosticData = await diagnosticRes.json();
-        diagnosticSummary = diagnosticData.diagnosticSummary;
-        console.log(`✅ Diagnostic summary generated successfully`);
-      } else {
-        console.warn(`⚠️ Failed to generate diagnostic summary: ${diagnosticRes.status}`);
+        if (diagnosticRes.ok) {
+          const diagnosticData = await diagnosticRes.json();
+          diagnosticSummary = diagnosticData.diagnosticSummary;
+          console.log(`✅ Diagnostic summary generated successfully`);
+        } else {
+          console.warn(`⚠️ Failed to generate diagnostic summary: ${diagnosticRes.status}`);
+        }
+      } catch (diagnosticError) {
+        console.error("Error generating diagnostic summary:", diagnosticError);
+        // Continue with session completion even if diagnostic summary fails
       }
-    } catch (diagnosticError) {
-      console.error("Error generating diagnostic summary:", diagnosticError);
-      // Continue with session completion even if diagnostic summary fails
+    } else {
+      console.log(`⏭️ Skipping diagnostic summary - insufficient data (conversation: ${hasConversation}, healthData: ${hasHealthData})`);
     }
 
     // Generate appointment booking URL
-    const appointmentUrl = `https://rakit-dashboard.vercel.app/sessionId=${sessionId}`;
+    const appointmentUrl = `https://rakit-dashboard.vercel.app/report?session=${sessionId}`;
 
     // Generate QR code as data URL
     const qrCodeDataUrl = await QRCode.toDataURL(appointmentUrl, {
@@ -147,7 +156,7 @@ export async function GET(req) {
       completedAt: session.completedAt,
       appointmentQRCode: session.appointmentQRCode,
       appointmentUrl: session.completed
-        ? `https://rakit-dashboard.vercel.app/sessionId=${sessionId}`
+        ? `https://rakit-dashboard.vercel.app/report?session=${sessionId}`
         : null,
     });
   } catch (error) {
