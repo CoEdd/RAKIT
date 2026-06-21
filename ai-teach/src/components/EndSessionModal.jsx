@@ -34,7 +34,7 @@ export const EndSessionModal = ({
   if (showQR && qrCodeUrl) {
     return (
       <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-lg">
-        <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4 border border-gray-700">
+        <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 rounded-2xl shadow-2xl p-2 max-w-md w-full mx-4 border border-gray-700">
           {/* Success Header */}
           <div className="text-center mb-6">
             <div className="mx-auto w-16 h-16 bg-green-500/20 rounded-full flex items-center justify-center mb-4">

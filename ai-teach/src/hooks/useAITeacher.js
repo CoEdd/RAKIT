@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { v4 as uuidv4 } from 'uuid';
+import { getLanguagePack } from "../lib/avatarTranslations";
 
 const initialVitals = Object.freeze({
   bloodPressure: null,
@@ -66,12 +67,18 @@ const interpretConfirmation = (input) => {
   return null;
 };
 
-const parseAgeValue = (input) => {
+const parseAgeValue = (input, pack = getLanguagePack()) => {
+  const prompts = pack.onboarding?.demographics?.age?.parsePrompts ?? {};
+  const invalidPrompt =
+    prompts.invalid || "Sorry, I didn't catch that — please share your age in years.";
+  const rangePrompt =
+    prompts.range || "Could you tell me your age as a number between 1 and 120 years?";
+
   const numeric = findNumber(input);
   if (numeric == null) {
     return {
       success: false,
-      prompt: "Sorry, I didn't catch that — please share your age in years.",
+      prompt: invalidPrompt,
     };
   }
 
@@ -79,7 +86,7 @@ const parseAgeValue = (input) => {
   if (Number.isNaN(rounded) || rounded < 1 || rounded > 120) {
     return {
       success: false,
-      prompt: "Could you tell me your age as a number between 1 and 120 years?",
+      prompt: rangePrompt,
     };
   }
 
@@ -90,11 +97,16 @@ const parseAgeValue = (input) => {
   };
 };
 
-const parseGenderValue = (input) => {
+const parseGenderValue = (input, pack = getLanguagePack()) => {
+  const prompts = pack.onboarding?.demographics?.gender?.parsePrompts ?? {};
+  const invalidPrompt =
+    prompts.invalid ||
+    "Could you let me know how you identify? For example, male, female, non-binary, or prefer not to say.";
+
   if (!input) {
     return {
       success: false,
-      prompt: "Could you let me know how you identify? For example, male, female, non-binary, or prefer not to say.",
+      prompt: invalidPrompt,
     };
   }
 
@@ -102,13 +114,13 @@ const parseGenderValue = (input) => {
   if (!normalized) {
     return {
       success: false,
-      prompt: "Could you let me know how you identify? For example, male, female, non-binary, or prefer not to say.",
+      prompt: invalidPrompt,
     };
   }
 
   const replacePunctuation = normalized.replace(/[.,;:!?]/g, " ");
 
-  if (/(^|\b)(male|man|men|boy)($|\b)/.test(replacePunctuation)) {
+  if (/(^|\b)(male|man|men|boy|lelaki|laki|jantan|mail)($|\b)/.test(replacePunctuation)) {
     return {
       success: true,
       value: "Male",
@@ -116,7 +128,7 @@ const parseGenderValue = (input) => {
     };
   }
 
-  if (/(^|\b)(female|woman|women|girl)($|\b)/.test(replacePunctuation)) {
+  if (/(^|\b)(female|woman|women|girl|perempuan|wanita|gadis|betina)($|\b)/.test(replacePunctuation)) {
     return {
       success: true,
       value: "Female",
@@ -150,18 +162,24 @@ const parseGenderValue = (input) => {
 
   return {
     success: false,
-    prompt: "Could you let me know how you identify? For example, male, female, non-binary, or prefer not to say.",
+    prompt: invalidPrompt,
   };
 };
 
-const parseHeightValue = (input) => {
+const parseHeightValue = (input, pack = getLanguagePack()) => {
+  const prompts = pack.onboarding?.demographics?.height?.parsePrompts ?? {};
+  const invalidPrompt =
+    prompts.invalid || "Sorry, I didn’t quite catch that — could you share your height in centimeters?";
+  const rangePrompt =
+    prompts.range || "Please share your height in centimeters between 50 and 250 cm.";
+
   const normalized = input ? input.toLowerCase() : "";
   const baseNumber = findNumber(input);
 
   if (baseNumber == null) {
     return {
       success: false,
-      prompt: "Sorry, I didn’t quite catch that — could you share your height in centimeters?",
+      prompt: invalidPrompt,
     };
   }
 
@@ -198,7 +216,7 @@ const parseHeightValue = (input) => {
   if (Number.isNaN(rounded) || rounded < 50 || rounded > 250) {
     return {
       success: false,
-      prompt: "Please share your height in centimeters between 50 and 250 cm.",
+      prompt: rangePrompt,
     };
   }
 
@@ -209,12 +227,18 @@ const parseHeightValue = (input) => {
   };
 };
 
-const parseWeightValue = (input) => {
+const parseWeightValue = (input, pack = getLanguagePack()) => {
+  const prompts = pack.onboarding?.demographics?.weight?.parsePrompts ?? {};
+  const invalidPrompt =
+    prompts.invalid || "Sorry, I didn’t catch that — could you share your weight in kilograms?";
+  const rangePrompt =
+    prompts.range || "Please share your weight in kilograms between 20 and 350 kg.";
+
   const numeric = findNumber(input);
   if (numeric == null) {
     return {
       success: false,
-      prompt: "Sorry, I didn’t catch that — could you share your weight in kilograms?",
+      prompt: invalidPrompt,
     };
   }
 
@@ -230,7 +254,7 @@ const parseWeightValue = (input) => {
   if (kilograms < 20 || kilograms > 350) {
     return {
       success: false,
-      prompt: "Please share your weight in kilograms between 20 and 350 kg.",
+      prompt: rangePrompt,
     };
   }
 
@@ -243,77 +267,55 @@ const parseWeightValue = (input) => {
   };
 };
 
-const DEMOGRAPHIC_FIELDS = [
-  {
-    key: "age",
-    label: "Age",
-    askPrompt: "Let's start with your age. How old are you?",
-    ackPrompt: (display) => `Perfect. ${display} years old.`,
-    retryPrompt: "No worries, just let me know your age in years.",
-    parse: parseAgeValue,
-    summary: (value) => (value != null ? `${value}` : "—"),
-  },
-  {
-    key: "gender",
-    label: "Gender",
-    askPrompt: "How do you identify your gender?",
-    ackPrompt: (display) => `Great, ${display}.`,
-    retryPrompt: "Could you tell me how you identify? For example, male or female",
-    parse: parseGenderValue,
-    summary: (value) => value || "—",
-  },
-  {
-    key: "height",
-    label: "Height",
-    askPrompt: "Next, what's your height in centimeters?",
-    ackPrompt: (display) => `Thank you. ${display}.`,
-    retryPrompt: "Please share your height in centimeters.",
-    parse: parseHeightValue,
-    summary: (value) => (value != null ? `${value} cm` : "—"),
-  },
-  {
-    key: "weight",
-    label: "Weight",
-    askPrompt: "Lastly, what’s your current weight in kilograms?",
-    ackPrompt: (display) => `All set. ${display}.`,
-    retryPrompt: "Could you tell me your weight in kilograms?",
-    parse: parseWeightValue,
-    summary: (value) => (value != null ? `${value} kg` : "—"),
-  },
-];
+const buildDemographicFields = (language = DEFAULT_LANGUAGE) => {
+  const pack = getLanguagePack(language);
+  const englishPack = getLanguagePack("en");
+  const demographics = pack.onboarding?.demographics ?? englishPack.onboarding.demographics;
 
-const HEALTH_QUESTIONS = [
-  {
-    key: "conditions",
-    prompt: "Do you have any chronic conditions like diabetes, high blood pressure, or asthma?",
-    ack: "Thanks.",
-    nextLead: "Next up —",
-  },
-  {
-    key: "medications",
-    prompt: "Are you currently taking any medications or supplements?",
-    ack: "Appreciate it.",
-    nextLead: "Okay, two more to go.",
-  },
-  {
-    key: "familyHistory",
-    prompt: "Any family history of conditions such as heart disease, cancer, or diabetes?",
-    ack: "Noted.",
-    nextLead: "Last question —",
-  },
-  {
-    key: "allergies",
-    prompt: "Do you have any known allergies — to food, medicine, or environment?",
-    ack: "Thanks, that helps.",
-  },
-];
+  const getField = (key) => demographics[key] || englishPack.onboarding.demographics[key];
 
-const HEALTH_SUMMARY_LABELS = {
-  conditions: "Conditions",
-  medications: "Medications",
-  familyHistory: "Family history",
-  allergies: "Allergies",
+  return ["age", "gender", "height", "weight"].map((key) => {
+    const field = getField(key);
+    const fallbackField = englishPack.onboarding.demographics[key];
+
+    return {
+      key,
+      label: field.label || fallbackField.label,
+      askPrompt: field.ask || fallbackField.ask,
+      ackPrompt: (display) => (field.ack || fallbackField.ack)(display),
+      retryPrompt: field.retry || fallbackField.retry,
+      parse: (input) => {
+        switch (key) {
+          case "age":
+            return parseAgeValue(input, pack);
+          case "gender":
+            return parseGenderValue(input, pack);
+          case "height":
+            return parseHeightValue(input, pack);
+          case "weight":
+          default:
+            return parseWeightValue(input, pack);
+        }
+      },
+      summary: (value) => (field.summary || fallbackField.summary)(value),
+    };
+  });
 };
+
+const buildHealthQuestions = (language = DEFAULT_LANGUAGE) => {
+  const pack = getLanguagePack(language);
+  const englishQuestions = getLanguagePack("en").healthSurvey.questions;
+  const questions = pack.healthSurvey?.questions ?? englishQuestions;
+  return questions.map((question) => ({ ...question }));
+};
+
+const getHealthSurveyLabels = (language = DEFAULT_LANGUAGE) => {
+  const pack = getLanguagePack(language);
+  const englishLabels = getLanguagePack("en").healthSurvey.summaryLabels;
+  return pack.healthSurvey?.summaryLabels ?? englishLabels;
+};
+
+const HEALTH_SURVEY_KEYS = ["conditions", "medications", "familyHistory", "allergies"];
 
 const normalizeHealthSurveyValue = (raw) => {
   if (!raw) {
@@ -331,13 +333,25 @@ const normalizeHealthSurveyValue = (raw) => {
     return "none";
   }
 
+  if (/^(?:tiada|tidak\s+ada|tak\s+ada)(?:\s+.*)?$/i.test(sanitized)) {
+    return "none";
+  }
+
   return trimmed;
 };
 
-const buildHealthSurveySummary = (collected) => {
-  const lines = Object.entries(HEALTH_SUMMARY_LABELS).map(([key, label]) => {
+const buildHealthSurveySummary = (collected, language = DEFAULT_LANGUAGE) => {
+  const pack = getLanguagePack(language);
+  const labels = getHealthSurveyLabels(language);
+  const entries = Object.entries(labels);
+  const noneValue = pack.healthSurvey?.noneValue || "none";
+  const lines = entries.map(([key, label]) => {
     const value = normalizeHealthSurveyValue(collected?.[key]);
-    return `• ${label}: ${value || "none"}`;
+    if (!value) {
+      return `• ${label}: ${noneValue}`;
+    }
+
+    return `• ${label}: ${value === "none" ? noneValue : value}`;
   });
 
   return lines.join("\n");
@@ -346,12 +360,10 @@ const buildHealthSurveySummary = (collected) => {
 const createInitialHealthSurveyState = () => ({
   status: "idle",
   currentIndex: 0,
-  collected: {
-    conditions: null,
-    medications: null,
-    familyHistory: null,
-    allergies: null,
-  },
+  collected: HEALTH_SURVEY_KEYS.reduce((acc, key) => {
+    acc[key] = null;
+    return acc;
+  }, {}),
 });
 
 const buildVitalsBoard = (vitals) =>
@@ -804,6 +816,10 @@ export const useAITeacher = create((set, get) => ({
       return;
     }
 
+    const language = get().language || DEFAULT_LANGUAGE;
+    const pack = getLanguagePack(language);
+    const questions = buildHealthQuestions(language);
+
     const initialSurvey = createInitialHealthSurveyState();
     set(() => ({
       healthSurvey: {
@@ -812,14 +828,11 @@ export const useAITeacher = create((set, get) => ({
       },
     }));
 
-    await get().deliverAssistantLine(
-      "Great, thanks! Let’s quickly go over your medical background.",
-      {
-        metadata: { phase: "health-survey", stage: "transition" },
-      }
-    );
+    await get().deliverAssistantLine(pack.healthSurvey.intro, {
+      metadata: { phase: "health-survey", stage: "transition" },
+    });
 
-    const firstQuestion = HEALTH_QUESTIONS[0];
+    const firstQuestion = questions[0];
     if (firstQuestion) {
       await get().deliverAssistantLine(firstQuestion.prompt, {
         metadata: {
@@ -832,8 +845,10 @@ export const useAITeacher = create((set, get) => ({
   },
   generateMedicalSummary: async (responses) => {
     const sessionId = get().sessionId;
-    const fallbackLines = buildHealthSurveySummary(responses);
-    const fallbackBody = fallbackLines || "• No additional details provided.";
+    const language = get().language || DEFAULT_LANGUAGE;
+    const pack = getLanguagePack(language);
+    const fallbackLines = buildHealthSurveySummary(responses, language);
+    const fallbackBody = fallbackLines || pack.healthSurvey.fallbackNoDetails;
 
     try {
       const res = await fetch("/api/ai/medical-summary", {
@@ -849,29 +864,23 @@ export const useAITeacher = create((set, get) => ({
       const data = await res.json();
       const summary = (data?.summary || "").trim() || fallbackBody;
 
-      await get().deliverAssistantLine(
-        `Got it. Here's what I understood:\n${summary}\nLet me know if anything needs correction.`,
-        {
-          metadata: {
-            phase: "health-survey",
-            stage: "summary",
-            persisted: Boolean(data?.persisted),
-          },
-        }
-      );
+      await get().deliverAssistantLine(pack.healthSurvey.summaryMessage(summary), {
+        metadata: {
+          phase: "health-survey",
+          stage: "summary",
+          persisted: Boolean(data?.persisted),
+        },
+      });
     } catch (error) {
       console.error("Failed to generate medical summary:", error);
 
-      await get().deliverAssistantLine(
-        `Got it. Here's what I understood:\n${fallbackBody}\nLet me know if anything needs correction.`,
-        {
-          metadata: {
-            phase: "health-survey",
-            stage: "summary",
-            fallback: true,
-          },
-        }
-      );
+      await get().deliverAssistantLine(pack.healthSurvey.summaryMessage(fallbackBody), {
+        metadata: {
+          phase: "health-survey",
+          stage: "summary",
+          fallback: true,
+        },
+      });
     }
   },
   handleHealthSurveyInput: async (rawInput) => {
@@ -880,23 +889,23 @@ export const useAITeacher = create((set, get) => ({
       return false;
     }
 
-    const question = HEALTH_QUESTIONS[survey.currentIndex];
+    const language = get().language || DEFAULT_LANGUAGE;
+    const pack = getLanguagePack(language);
+    const questions = buildHealthQuestions(language);
+    const question = questions[survey.currentIndex];
     if (!question) {
       return false;
     }
 
     const input = (rawInput || "").trim();
     if (!input) {
-      await get().deliverAssistantLine(
-        "Even a quick 'none' works here — could you share something so I can note it down?",
-        {
-          metadata: {
-            phase: "health-survey",
-            step: question.key,
-            stage: "retry",
-          },
-        }
-      );
+      await get().deliverAssistantLine(pack.healthSurvey.emptyPrompt, {
+        metadata: {
+          phase: "health-survey",
+          step: question.key,
+          stage: "retry",
+        },
+      });
       return true;
     }
 
@@ -906,9 +915,9 @@ export const useAITeacher = create((set, get) => ({
     };
 
     const nextIndex = survey.currentIndex + 1;
-    const isLast = nextIndex >= HEALTH_QUESTIONS.length;
+    const isLast = nextIndex >= questions.length;
     const updatedIndex = isLast
-      ? Math.max(survey.currentIndex, HEALTH_QUESTIONS.length - 1)
+      ? Math.max(survey.currentIndex, questions.length - 1)
       : nextIndex;
 
     set(() => ({
@@ -920,9 +929,9 @@ export const useAITeacher = create((set, get) => ({
     }));
 
     if (!isLast) {
-      const nextQuestion = HEALTH_QUESTIONS[nextIndex];
-      const acknowledgment = question.ack || "Got it.";
-      const leadIn = question.nextLead || "Next,";
+      const nextQuestion = questions[nextIndex];
+      const acknowledgment = question.ack || (pack.healthSurvey?.defaultAck || "Got it.");
+      const leadIn = question.nextLead || (pack.healthSurvey?.defaultLead || "Next,");
       const followUp = `${acknowledgment} ${leadIn} ${nextQuestion.prompt}`;
       await get().deliverAssistantLine(followUp, {
         metadata: {
@@ -933,7 +942,8 @@ export const useAITeacher = create((set, get) => ({
         },
       });
     } else {
-      const finalAcknowledgment = question.ack || "Thanks, that covers it.";
+      const finalAcknowledgment =
+        question.ack || pack.healthSurvey?.finalAck || "Thanks, that covers it.";
       await get().deliverAssistantLine(finalAcknowledgment, {
         metadata: {
           phase: "health-survey",
@@ -1065,11 +1075,15 @@ export const useAITeacher = create((set, get) => ({
   },
 
   startOnboarding: async () => {
-    const { onboarding, sessionId } = get();
+    const { onboarding, sessionId, language: selectedLanguage } = get();
 
     if (onboarding.status !== "idle" || !sessionId) {
       return;
     }
+
+    const language = selectedLanguage || DEFAULT_LANGUAGE;
+    const demographicFields = buildDemographicFields(language);
+    const pack = getLanguagePack(language);
 
     get().resetHealthSurvey();
 
@@ -1082,7 +1096,7 @@ export const useAITeacher = create((set, get) => ({
       }
     }
 
-    const missingFields = DEMOGRAPHIC_FIELDS.filter(({ key }) => {
+    const missingFields = demographicFields.filter(({ key }) => {
       const value = parameters?.[key];
       if (value == null) {
         return true;
@@ -1130,7 +1144,7 @@ export const useAITeacher = create((set, get) => ({
     }));
 
     const firstField = missingFields[0];
-    const greeting = `Hello! Before we start, I'd like to know a few basic details so I can understand you better. ${firstField.askPrompt}`;
+    const greeting = pack.onboarding.greeting(firstField.askPrompt);
     await get().deliverAssistantLine(greeting, {
       metadata: { phase: "onboarding", step: firstField.key },
     });
@@ -1150,6 +1164,9 @@ export const useAITeacher = create((set, get) => ({
     if (!field) {
       return false;
     }
+
+    const language = get().language || DEFAULT_LANGUAGE;
+    const pack = getLanguagePack(language);
 
     const parsed = field.parse(input);
     if (!parsed?.success) {
@@ -1190,13 +1207,14 @@ export const useAITeacher = create((set, get) => ({
         });
       } else {
         const params = updatedParameters || get().parameters;
-        const summaryParts = DEMOGRAPHIC_FIELDS.map(({ key, label, summary }) => {
+        const summaryFields = buildDemographicFields(language);
+        const summaryParts = summaryFields.map(({ key, label, summary }) => {
           const raw = params?.[key] ?? nextCollected?.[key] ?? null;
           const formatted = summary ? summary(raw) : raw ?? "—";
           return `${label}: ${formatted}`;
         });
         const summary = summaryParts.join(", ");
-        const closing = `Thanks! I've saved your details — ${summary}.`;
+        const closing = pack.onboarding.summary(summary);
         await get().deliverAssistantLine(closing, {
           metadata: { phase: "onboarding-summary" },
         });
@@ -1213,12 +1231,9 @@ export const useAITeacher = create((set, get) => ({
         },
       }));
 
-      await get().deliverAssistantLine(
-        "I ran into a problem saving that detail. Could you share it again?",
-        {
+        await get().deliverAssistantLine(pack.onboarding.saveError, {
           metadata: { phase: "onboarding", step: field.key, stage: "retry" },
-        }
-      );
+        });
     }
 
     return true;

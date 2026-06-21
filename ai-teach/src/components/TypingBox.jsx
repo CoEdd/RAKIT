@@ -36,7 +36,7 @@ export const TypingBox = () => {
     stopManualRecording,
     isManualRecording,
   } = useSpeechPipeline({
-    autoEnable: vadEnabled && voiceReady, // Wait for tutorial handshake
+    autoEnable: vadEnabled, // Enable immediately when toggle is on (skip tutorial requirement)
     language: currentLanguage,
     onTranscript: (text) => {
       console.log("✅ [TypingBox] Transcription received:", text);
@@ -129,7 +129,7 @@ export const TypingBox = () => {
   ]);
 
   useEffect(() => {
-    if (!vadEnabled || !voiceReady) {
+    if (!vadEnabled) {
       setVadState("idle");
       return;
     }
@@ -145,7 +145,6 @@ export const TypingBox = () => {
     }
   }, [
     vadEnabled,
-    voiceReady,
     isProcessing,
     isListening,
     isSpeaking,
